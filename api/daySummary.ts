@@ -8,8 +8,9 @@
  *   for readers tapping through from the app.
  * - Dedupes across all three sources so they cross-check each other
  * - Sends the combined list to Claude, which judges what's actually
- *   significant and writes 2-4 calm sentences, each tagged to the real
- *   source article it's based on
+ *   significant and writes 2-3 calm world sentences plus up to 2 non-gossip
+ *   culture / sport / science / tech items, each tagged to the real source
+ *   article it's based on and to its topic
  * - Refreshes once, at the user's own local 8pm (evening winddown time) --
  *   one fixed daily moment, like an evening news broadcast, not a rolling
  *   window -- using the IANA timezone the client reports via x-user-tz.
@@ -135,7 +136,7 @@ function titleSimilarity(a, b) {
 }
 
 const JUNK_TITLE_PATTERN =
-  /briefing:|as it happened|\|\s*letters|europe live|monday briefing|tuesday briefing|wednesday briefing|thursday briefing|friday briefing/i;
+  /briefing:|as it happened|\|\s*letters|europe live|monday briefing|tuesday briefing|wednesday briefing|thursday briefing|friday briefing|answered your questions|\s[–-]\s*live$|\blive:|matchday live|clockwatch|\bquiz\b|podcast|talking points/i;
 
 function dedupe(articles) {
   const out = [];
@@ -155,7 +156,7 @@ async function fetchGuardian() {
   const key = "6047c790-a24b-4dc3-9a9b-ab9fb70f0208";
   const u = new URL("https://content.guardianapis.com/search");
   u.searchParams.set("api-key", key);
-  u.searchParams.set("section", "world|culture|science|sport|business|technology");
+  u.searchParams.set("section", "world|business");
   u.searchParams.set("show-fields", "thumbnail");
   u.searchParams.set("order-by", "newest");
   u.searchParams.set("page-size", "40");
@@ -169,6 +170,38 @@ async function fetchGuardian() {
     .filter((a) => a.type !== "liveblog")
     .map((a) => ({
       source: "Guardian",
+      title: sanitizeTextForUI(a?.webTitle || ""),
+      url: a?.webUrl || "",
+      image: a?.fields?.thumbnail || null,
+    }));
+}
+
+// Culture / science / tech / sport get their own request: mixed into the
+// main one they were crowded out by the volume of world news. tone/news keeps
+// it to straight news reports -- no reviews, opinion, interviews or features.
+const BEYOND_SECTIONS =
+  "film|music|books|games|culture|artanddesign|stage|science|technology|environment|sport|football";
+
+async function fetchGuardianBeyond() {
+  const key = "6047c790-a24b-4dc3-9a9b-ab9fb70f0208";
+  const u = new URL("https://content.guardianapis.com/search");
+  u.searchParams.set("api-key", key);
+  u.searchParams.set("section", BEYOND_SECTIONS);
+  u.searchParams.set("tag", "tone/news");
+  u.searchParams.set("show-fields", "thumbnail");
+  u.searchParams.set("order-by", "newest");
+  u.searchParams.set("page-size", "50");
+  u.searchParams.set("from-date", new Date(Date.now() - 36 * 3600e3).toISOString().slice(0, 10));
+
+  const r = await fetch(u.toString());
+  if (!r.ok) throw new Error(`Guardian (beyond) returned ${r.status}`);
+  const j = await r.json();
+  const raw = Array.isArray(j?.response?.results) ? j.response.results : [];
+
+  return raw
+    .filter((a) => a.type !== "liveblog")
+    .map((a) => ({
+      source: `Guardian ${a?.sectionName || "Culture"}`,
       title: sanitizeTextForUI(a?.webTitle || ""),
       url: a?.webUrl || "",
       image: a?.fields?.thumbnail || null,
@@ -265,19 +298,29 @@ async function writeSummary(articles) {
 
   const list = articles.map((a, i) => `${i}. [${a.source}] ${a.title}`).join("\n");
 
-  const prompt = `Here is a list of today's news items from three independent sources -- Guardian (British newsroom), Al Jazeera (Qatari-funded newsroom), and Wikipedia's editor-curated Current Events portal (not a newsroom, globally crowd-curated) -- across world, culture, science, sport, business, and technology:
+  const prompt = `Here is a list of today's news items from three independent sources -- Guardian (British newsroom; items tagged e.g. "Guardian Film" or "Guardian Sport" come from its culture, science, tech and sport desks), Al Jazeera (Qatari-funded newsroom), and Wikipedia's editor-curated Current Events portal (not a newsroom, globally crowd-curated):
 
 ${list}
 
 Write a calm, plain-language overview of what actually happened today, for a bedtime winddown app — the opposite of alarming or sensational news framing.
 
-Rules:
-- 2-4 short, distinct items. Each item is one plain sentence (not headline-style) about a genuinely significant event of the day.
-- Judge significance yourself from the content — never from how a story got into this list. Multiple sources covering something is A SIGNAL, not proof, of significance. Watch for each source's own lens: Guardian will naturally cover UK-domestic stories more just because it has a British audience, and a story appearing in its "World" section is not proof of global significance either -- that section files all of Guardian's international coverage, including purely single-country domestic news (a national election, a budget, a policy fight) from anywhere. Al Jazeera is funded by Qatar's government, which shows up specifically in coverage of Israel-Gaza (generally more sympathetic to the Palestinian side) and Gulf regional politics (Qatar's own foreign policy, and its neighbors/rivals) -- weigh its framing on those specific topics the same skeptical way, rather than taking it at face value. Only include a domestic story, from any single country, if it has genuine cross-border, global, or human-stakes weight — not just because it showed up in these feeds. Prioritize events with real global, cross-border, or human-stakes significance (disasters, conflict, major international developments) over domestic news coverage.
-- Lead with anything genuinely new. Treat ongoing/continuing situations (a war, a trial, a long-running crisis) as one brief mention rather than dwelling on them.
-- Do NOT force in a positive or "lighter" item if nothing genuinely light happened — only include one if it's actually among the day's real, significant events.
-- For each item, set sourceIndex to the number of the article (from the list above) it's primarily based on.
-- REQUIRED, for every single item with no exceptions: wrap exactly one short phrase (a few words, the part a reader would most want to click through to read more about) in double asterisks, e.g. "A **magnitude-7.7 earthquake** struck the coast..." or "The **Ebola outbreak** in the DRC has become...". Every item's text must contain exactly one \`**...**\` marked phrase — do not skip this on any item, and do not mark more than one phrase per item.`;
+It has two parts.
+
+PART 1 — WORLD (topic "world"): 2-3 items.
+- Each item is one plain sentence (not headline-style) about a genuinely significant event of the day.
+- Judge significance yourself from the content — never from how a story got into this list. Multiple sources covering something is A SIGNAL, not proof, of significance. Watch for each source's own lens: Guardian will naturally cover UK-domestic stories more just because it has a British audience, and a story appearing in its "World" section is not proof of global significance either -- that section files all of Guardian's international coverage, including purely single-country domestic news (a national election, a budget, a policy fight) from anywhere. Al Jazeera is funded by Qatar's government, which shows up specifically in coverage of Israel-Gaza (generally more sympathetic to the Palestinian side) and Gulf regional politics (Qatar's own foreign policy, and its neighbors/rivals) -- weigh its framing on those specific topics the same skeptical way, rather than taking it at face value. Only include a domestic story, from any single country, if it has genuine cross-border, global, or human-stakes weight.
+- Lead with anything genuinely new. Treat ongoing/continuing situations (a war, a trial, a long-running crisis) as one brief mention rather than dwelling on them — never spend more than one item on the same conflict.
+
+PART 2 — BEYOND THE HEADLINES: 1-2 items, each from a DIFFERENT topic: "culture" (film, TV, music, books, games, art), "sport", "science" or "tech". This part exists so the overview isn't only war, disaster and politics — always include at least one.
+- Pick the most broadly interesting real news of the day from these areas: what a lot of people would be glad to hear about or talk about tomorrow. Examples of what fits: a major release, casting or award (a new James Bond actor is named, a hugely anticipated game, film or series launches), a result in a widely followed competition (a big football match or tournament, a Grand Slam, F1, the Olympics), a notable scientific discovery or space mission, a significant tech launch.
+- Strictly no gossip: nothing about celebrities' looks, bodies, health rumours, relationships, feuds, social-media spats, rumours or speculation. No reviews or opinion. No transfer rumours or team-selection chatter. No obituaries unless the person was world-famous.
+- Prefer sport and culture when they have something worthwhile; a second item should come from a different topic than the first.
+- Only if there is genuinely nothing in the list from these areas that isn't gossip, include none.
+
+For every item:
+- Set topic to "world", "culture", "sport", "science" or "tech". List the world items first.
+- Set sourceIndex to the number of the article (from the list above) it's primarily based on.
+- REQUIRED, with no exceptions: wrap exactly one short phrase (a few words, the part a reader would most want to click through to read more about) in double asterisks, e.g. "A **magnitude-7.7 earthquake** struck the coast..." or "The **Ebola outbreak** in the DRC has become...". Every item's text must contain exactly one \`**...**\` marked phrase — do not skip this on any item, and do not mark more than one phrase per item.`;
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -303,8 +346,9 @@ Rules:
                   properties: {
                     text: { type: "string" },
                     sourceIndex: { type: "integer" },
+                    topic: { type: "string", enum: ["world", "culture", "sport", "science", "tech"] },
                   },
-                  required: ["text", "sourceIndex"],
+                  required: ["text", "sourceIndex", "topic"],
                   additionalProperties: false,
                 },
               },
@@ -329,13 +373,14 @@ Rules:
 
 /* ---------- combine + cache ---------- */
 async function buildDaySummary() {
-  const [guardian, aljazeera, wikipedia] = await Promise.all([
+  const [guardian, guardianBeyond, aljazeera, wikipedia] = await Promise.all([
     fetchGuardian().catch(() => []),
+    fetchGuardianBeyond().catch(() => []),
     fetchAlJazeera().catch(() => []),
     fetchWikipedia().catch(() => []),
   ]);
 
-  const combined = dedupe([...guardian, ...aljazeera, ...wikipedia]);
+  const combined = dedupe([...guardian, ...aljazeera, ...wikipedia, ...guardianBeyond]);
   if (combined.length === 0) {
     LAST_OK = globalThis._DAYSUMMARY_CACHE = { ts: Date.now(), data: { items: [] } };
     return;
@@ -359,7 +404,8 @@ async function buildDaySummary() {
         // scraping the article page's og:image -- cheap here since it's only
         // ever a few requests, not run against every candidate article.
         const image = article.image || (await fetchOgImage(article.url));
-        return { text, keyPhrase, sourceUrl: article.url, image };
+        const topic = ["culture", "sport", "science", "tech"].includes(it.topic) ? it.topic : "world";
+        return { text, keyPhrase, sourceUrl: article.url, image, topic };
       })
     )
   ).filter(Boolean);
