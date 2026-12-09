@@ -6,16 +6,9 @@ type DaySummaryItem = {
   keyPhrase: string | null;
   sourceUrl: string;
   image: string | null;
-  /** Missing on older cached responses; treated as "world". */
+  /** Sent by the API (used there to keep a culture/sport item in the mix);
+   *  not shown in the UI. */
   topic?: "world" | "culture" | "sport" | "science" | "tech";
-};
-
-const TOPIC_LABEL: Record<string, string> = {
-  world: "World",
-  culture: "Culture",
-  sport: "Sport",
-  science: "Science",
-  tech: "Tech",
 };
 
 type DaySummaryData = {
@@ -122,14 +115,7 @@ export default function DaySummaryCard() {
               <img className="day-summary-thumb" src={item.image} alt="" />
             </div>
           )}
-          {TOPIC_LABEL[item.topic ?? "world"] ? (
-            <div className="day-summary-row-body">
-              <span className="day-summary-topic">{TOPIC_LABEL[item.topic ?? "world"]}</span>
-              {renderItemText(item)}
-            </div>
-          ) : (
-            renderItemText(item)
-          )}
+          {renderItemText(item)}
         </div>
       ))}
     </div>

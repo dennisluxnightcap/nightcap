@@ -4,6 +4,10 @@ export interface AppUsage {
   appName: string;
   packageName: string;
   timeMs: number;
+  /** PNG data URL of the app's icon (top 3 only) */
+  icon?: string;
+  /** [main, secondary] colours taken from the icon, as #rrggbb (top 3 only) */
+  colors?: string[];
 }
 
 export interface ScreenTimeResult {

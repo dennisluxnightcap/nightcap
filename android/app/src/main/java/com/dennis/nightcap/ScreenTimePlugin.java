@@ -7,7 +7,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.provider.Settings;
+import android.util.Base64;
+
+import java.io.ByteArrayOutputStream;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -106,8 +113,11 @@ public class ScreenTimePlugin extends Plugin {
                     break;
 
                 case UsageEvents.Event.ACTIVITY_RESUMED:
+                    // putIfAbsent: Android sometimes reports a second RESUMED
+                    // (another activity/instance) before the first one's PAUSED;
+                    // overwriting the start would drop the time in between.
                     if (isScreenOn) {
-                        appFgStart.put(pkg, ts);
+                        appFgStart.putIfAbsent(pkg, ts);
                     }
                     break;
 
@@ -174,7 +184,10 @@ public class ScreenTimePlugin extends Plugin {
 
         JSArray topApps = new JSArray();
         for (int i = 0; i < Math.min(5, apps.size()); i++) {
-            topApps.put(apps.get(i));
+            JSObject app = apps.get(i);
+            // Icon + colours only for the 3 that are shown (keeps the call fast)
+            if (i < 3) addIconAndColors(pm, app);
+            topApps.put(app);
         }
 
         JSObject result = new JSObject();
@@ -207,6 +220,85 @@ public class ScreenTimePlugin extends Plugin {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         return cal.getTimeInMillis();
+    }
+
+    private static final int ICON_PX = 96;
+
+    /**
+     * Adds "icon" (PNG data URL) and "colors" ([main, secondary] as #rrggbb)
+     * taken from the app's own icon, so each bar can wear the app's colours
+     * -- works for any app, no hardcoded brand list. Fails silently.
+     */
+    private void addIconAndColors(PackageManager pm, JSObject app) {
+        try {
+            Drawable d = pm.getApplicationIcon(app.getString("packageName"));
+            Bitmap bmp = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bmp);
+            d.setBounds(0, 0, ICON_PX, ICON_PX);
+            d.draw(canvas);
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+            app.put("icon", "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP));
+
+            String[] colors = iconColors(bmp);
+            if (colors != null) {
+                JSArray arr = new JSArray();
+                for (String c : colors) arr.put(c);
+                app.put("colors", arr);
+            }
+        } catch (Exception ignored) {
+            // no icon/colours: the bar falls back to the default tint
+        }
+    }
+
+    /**
+     * The icon's two most prominent colourful hues. Pixels are bucketed by hue
+     * (12 buckets), weighted by saturation x brightness so white backgrounds,
+     * black outlines and greys don't win. Returns null for a colourless icon.
+     */
+    private static String[] iconColors(Bitmap bmp) {
+        final int BUCKETS = 12;
+        double[] weight = new double[BUCKETS];
+        double[][] rgbSum = new double[BUCKETS][3];
+        float[] hsv = new float[3];
+
+        for (int y = 0; y < bmp.getHeight(); y += 2) {
+            for (int x = 0; x < bmp.getWidth(); x += 2) {
+                int c = bmp.getPixel(x, y);
+                if (Color.alpha(c) < 200) continue;
+                Color.colorToHSV(c, hsv);
+                if (hsv[1] < 0.25f || hsv[2] < 0.25f) continue;
+                double w = hsv[1] * hsv[2];
+                int b = Math.min(BUCKETS - 1, (int) (hsv[0] / (360f / BUCKETS)));
+                weight[b] += w;
+                rgbSum[b][0] += Color.red(c) * w;
+                rgbSum[b][1] += Color.green(c) * w;
+                rgbSum[b][2] += Color.blue(c) * w;
+            }
+        }
+
+        int first = -1, second = -1;
+        double total = 0;
+        for (int i = 0; i < BUCKETS; i++) {
+            total += weight[i];
+            if (first < 0 || weight[i] > weight[first]) { second = first; first = i; }
+            else if (second < 0 || weight[i] > weight[second]) { second = i; }
+        }
+        if (first < 0 || weight[first] <= 0) return null;
+
+        String main = bucketHex(rgbSum[first], weight[first]);
+        // A second hue only if it's a real part of the icon (e.g. Instagram's gradient)
+        String alt = (second >= 0 && weight[second] > total * 0.15)
+                ? bucketHex(rgbSum[second], weight[second]) : main;
+        return new String[] { main, alt };
+    }
+
+    private static String bucketHex(double[] sum, double w) {
+        int r = (int) Math.round(sum[0] / w);
+        int g = (int) Math.round(sum[1] / w);
+        int b = (int) Math.round(sum[2] / w);
+        return String.format("#%02x%02x%02x", r, g, b);
     }
 
     private boolean hasUsagePermission() {

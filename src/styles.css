@@ -4170,14 +4170,14 @@ body {
 .st-cmp--under .st-cmp-caption { color: rgba(209, 250, 229, 0.72); }
 .st-cmp--over .st-cmp-caption { color: rgba(254, 215, 215, 0.7); }
 
-/* ---- Screen time: most used apps ---- */
+/* ---- Screen time: most used apps (icon + bar in the app's own colours) ---- */
 .top-apps {
-  max-width: 300px;
+  max-width: 320px;
   margin: 22px auto 4px;
 }
 
 .top-apps-label {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
   text-align: center;
   font-family: "Manrope", Inter, system-ui, sans-serif;
   font-size: 10.5px;
@@ -4193,13 +4193,39 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .top-apps-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 5px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.top-apps-icon {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.top-apps-icon--blank {
+  display: block;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.top-apps-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.top-apps-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
   font-size: 0.88rem;
   color: var(--text);
 }
@@ -4210,20 +4236,20 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-  opacity: 0.92;
 }
 
 .top-apps-time {
+  flex: 0 0 auto;
   color: var(--muted);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
 .top-apps-bar {
-  grid-column: 1 / -1;
-  height: 3px;
+  display: block;
+  height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
 }
 
@@ -4231,29 +4257,7 @@ body {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: rgba(196, 181, 253, 0.55);
   transform-origin: left center;
-}
-
-/* ---- Day summary: small topic label on culture / sport / science / tech items ---- */
-.day-summary-row-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.day-summary-topic {
-  display: inline-block;
-  margin-bottom: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-family: Manrope, Inter, system-ui, sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: #ffe08a;
-  background: rgba(255, 224, 138, 0.08);
-  border: 1px solid rgba(255, 224, 138, 0.28);
 }
 
 /* ---- Wind-down close: eyebrow + letter-reveal title with twinkling stars ---- */
@@ -4477,4 +4481,29 @@ body {
 
 .calendar-alarm--warn {
   color: #f3d3a4;
+}
+
+/* ---- Screen time: ⓘ next to the title, explains what's counted ---- */
+.st-info-btn {
+  margin-left: 6px;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.8em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.45);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+.st-info {
+  max-width: 300px;
+  margin: -1rem auto 1.2rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
 }
