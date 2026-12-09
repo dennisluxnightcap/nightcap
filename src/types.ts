@@ -37,6 +37,7 @@ export type Video = {
   url: string;
   source?: string;
   year?: number;
+  vertical?: boolean; // YouTube Short (9:16) — rendered in a tall frame
 };
 
 // ✅ New HistoryEvent type

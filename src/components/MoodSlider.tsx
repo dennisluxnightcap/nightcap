@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from "react";
+import { AnimatePresence } from "framer-motion";
 import {
   saveMoodForDate,
   getTodayMood,
@@ -7,13 +8,37 @@ import {
   type MoodValue,
 } from "../utils/moodStore";
 import MoodTrends from "./MoodTrends";
-import TrendAlertBanner from "./TrendAlertBanner";
-import { getMoodTrendAlert, markMoodTrendAlertShown } from "../utils/trendAlert";
+import { MoodDipNote, MoodSupportNudge } from "./MoodFeedback";
+import { shouldShowMoodSupport, markMoodSupportShown } from "../utils/trendAlert";
 
 /* --- Inline SVG icons --- */
-export function Face({ kind, active }: { kind: MoodValue; active: boolean }) {
-  const color = active ? "rgba(255,77,77,1)" : "rgba(231,236,255,0.4)";
-  const glow = active ? "0 0 6px rgba(255,77,77,0.8)" : "none";
+/**
+ * Mood colour scale for the trends views: warm for good moods (the card's own
+ * red/rose), cooling through mauve into blue for low ones. Keep in sync with
+ * the --mood-N variables in styles.css.
+ */
+export const MOOD_COLORS: Record<MoodValue, string> = {
+  5: "#ff4d4d", // great — the card's red
+  4: "#ff7f8f", // good — rose
+  3: "#b98fd0", // okay — mauve
+  2: "#8395d8", // down — dusky blue
+  1: "#5f73b0", // low — slate blue
+};
+
+export function Face({
+  kind,
+  active,
+  size = "min(12vw, 40px)",
+  tint,
+}: {
+  kind: MoodValue;
+  active: boolean;
+  size?: string;
+  /** Overrides the active red, e.g. with MOOD_COLORS[kind]. */
+  tint?: string;
+}) {
+  const color = tint ?? (active ? "rgba(255,77,77,1)" : "rgba(231,236,255,0.4)");
+  const glow = tint ? `0 0 6px ${tint}cc` : active ? "0 0 6px rgba(255,77,77,0.8)" : "none";
 
   const mouth = (() => {
     switch (kind) {
@@ -78,8 +103,8 @@ export function Face({ kind, active }: { kind: MoodValue; active: boolean }) {
     <svg
       viewBox="0 0 28 28"
       style={{
-        width: "min(12vw, 40px)",
-        height: "min(12vw, 40px)",
+        width: size,
+        height: size,
         color,
         filter: `drop-shadow(${glow})`,
       }}
@@ -118,36 +143,42 @@ export default function MoodSlider({
   onNext: () => void;
   onPrev?: () => void;
 }) {
-  const initial = getTodayMood()?.mood ?? 3;
-  const [value, setValue] = useState<MoodValue>(initial);
+  // Nothing is saved until the user taps a face: auto-filled moods would skew
+  // the weekly averages, mood mix and trend messages. Until then, neutral
+  // gets a soft hint pulse (see .mood-btn.suggested).
+  const [value, setValue] = useState<MoodValue | null>(() => getTodayMood()?.mood ?? null);
 
   const glow = useMemo(
     () =>
-      value === 3
+      value === null || value === 3
         ? "0 0 20px rgba(255,255,255,0.15)"
         : "0 0 20px rgba(255,77,77,0.35)",
     [value]
   );
 
+  // Feedback reacts to tonight's answer only -- no week-vs-week averages,
+  // which could say "you've been sadder" right after two happy nights.
+  // The one exception is the rare support nudge below (most of the last two
+  // weeks at the very lowest mood). It's worked out once tonight's mood is in
+  // and then kept fixed for the visit, so it doesn't flicker between taps.
+  const [trendChecked, setTrendChecked] = useState(() => getTodayMood() != null);
+  const [showSupport, setShowSupport] = useState(() =>
+    getTodayMood() ? shouldShowMoodSupport(getMoodLogs()) : false
+  );
+  // Bumped after saving a note so the chart re-reads storage and shows its dot.
+  const [, setNoteVersion] = useState(0);
+  // Set once the user starts typing a note, so switching away from the
+  // lowest face doesn't throw their draft away.
+  const [hasDraft, setHasDraft] = useState(false);
+
+  // Note box: on tonight's lowest mood, or while a draft is being written.
+  // Once tonight's note is saved it closes (the note then lives on the chart
+  // as a dot), and it doesn't come back tonight.
+  const hasNoteToday = Boolean(getTodayMood()?.note);
+  const showNoteBox = !hasNoteToday && (value === 1 || hasDraft);
+
   const yesterdayMood = getYesterdayMood();
   const logs = getMoodLogs();
-  const ascendingLogs = [...logs].sort((a, b) => a.date.localeCompare(b.date));
-  const moodTrend = getMoodTrendAlert(ascendingLogs);
-
-  function localISO(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-
-  // Build 7-day history using local dates
-  const history = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const iso = localISO(d);
-    return logs.find((e) => e.date === iso) || null;
-  });
 
   return (
     <section className="mood-section">
@@ -202,11 +233,17 @@ export default function MoodSlider({
           {MOODS.map((m) => (
             <button
               key={m.id}
-              className={`mood-btn ${value === m.id ? "active" : ""}`}
+              className={`mood-btn ${value === m.id ? "active" : ""} ${
+                value === null && m.id === 3 ? "suggested" : ""
+              }`}
               onClick={() => {
                 // Save to storage immediately so history reflects this choice
                 saveMoodForDate(m.id);
                 setValue(m.id);
+                if (!trendChecked) {
+                  setShowSupport(shouldShowMoodSupport(getMoodLogs()));
+                  setTrendChecked(true);
+                }
               }}
               aria-label={m.label}
               title={m.label}
@@ -216,34 +253,22 @@ export default function MoodSlider({
           ))}
         </div>
 
-        {/* --- Mood history --- */}
-        <div className="mood-history">
-          <p className="history-label">How you’ve felt this week</p>
-          {logs.length === 0 ? (
-            <p className="history-label" style={{ opacity: 0.5, textAlign: "center" }}>
-              Check in each night to see your week.
-            </p>
-          ) : (
-            <div className="history-row">
-              {history.map((entry, i) => (
-                <div key={i} className="history-face">
-                  {entry ? (
-                    <Face kind={entry.mood} active={true} />
-                  ) : (
-                    <span className="placeholder">–</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {showSupport && <MoodSupportNudge onShown={markMoodSupportShown} />}
 
-        {moodTrend && (
-          <TrendAlertBanner
-            message="You've seemed a little lower the last few days."
-            onShown={() => markMoodTrendAlertShown(moodTrend, ascendingLogs.length)}
+        <AnimatePresence initial={false}>
+        {showNoteBox ? (
+          <MoodDipNote
+            key="note"
+            message="Rough day? Writing down what's on your mind can help you let go of it for tonight."
+            hasMoodToday={value !== null}
+            onSaved={() => {
+              setHasDraft(false);
+              setNoteVersion((v) => v + 1); // re-reads storage: box closes, dot appears
+            }}
+            onDraftChange={setHasDraft}
           />
-        )}
+        ) : null}
+        </AnimatePresence>
 
         <hr className="mood-trends-divider" />
         <MoodTrends logs={logs} />

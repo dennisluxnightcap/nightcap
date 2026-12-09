@@ -1,14 +1,12 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { motion, useAnimation, AnimatePresence } from "framer-motion";
-import { recordBedtime, getBedtimeHistory } from "../utils/bedtimeTracker";
-import WeatherForecast from "./WeatherForecast";
+import { recordBedtime } from "../utils/bedtimeTracker";
 import BedtimeHistory from "./BedtimeHistory";
+import GoodnightButton from "./GoodnightButton";
 import ScreenTime from "../utils/screenTime";
-import { recordScreenTime, getScreenTimeLogs } from "../utils/screenTimeTracker";
-import ScreenTimeHistory from "./ScreenTimeHistory";
+import { recordScreenTime } from "../utils/screenTimeTracker";
 import StepCount from "../utils/stepCount";
-import { recordSteps, getStepLogs } from "../utils/stepTracker";
-import StepHistory from "./StepHistory";
+import { recordSteps } from "../utils/stepTracker";
 
 type PatternObj = { inhale: number; hold?: number; exhale: number };
 export type Breathing = {
@@ -51,14 +49,8 @@ function BreathingImpl(
     "getready" | "inhale" | "hold" | "exhale" | "done"
   >("getready");
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
-  const [bedtimeHistory, setBedtimeHistory] = useState<Date[]>([]);
-  const [screenTimeMs, setScreenTimeMs] = useState<number | null>(null);
-  const [screenPermission, setScreenPermission] = useState<boolean | null>(null);
-  const [screenTimeLogs, setScreenTimeLogs] = useState(getScreenTimeLogs());
-  const [stepsToday, setStepsToday] = useState<number | null>(null);
-  const [stepAvailable, setStepAvailable] = useState<boolean | null>(null);
-  const [stepPermission, setStepPermission] = useState<boolean | null>(null);
-  const [stepLogs, setStepLogs] = useState(getStepLogs());
+  // Flips once the first inhale starts; the bar then fills over the whole session via a CSS transition
+  const [progressStarted, setProgressStarted] = useState(false);
 
   const timerRef = useRef<number | null>(null);
   const phaseEndAtRef = useRef<number>(0);
@@ -73,24 +65,20 @@ function BreathingImpl(
   };
 
   // Shared by the normal end-of-session flow and by skip() — records bedtime,
-  // grabs today's screen time, and reveals the Good Night summary.
+  // re-records today's screen time + steps (the opening screen logged them
+  // earlier in the evening; this keeps the daily log at the bedtime total),
+  // and reveals the Good Night card.
   const finishSession = async () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
 
     recordBedtime();
-    setBedtimeHistory(getBedtimeHistory());
 
     try {
       const { granted } = await ScreenTime.hasPermission();
-      setScreenPermission(granted);
       if (granted) {
         const result = await ScreenTime.getScreenTime();
-        if (result.totalMs != null) {
-          setScreenTimeMs(result.totalMs);
-          recordScreenTime(result.totalMs);
-          setScreenTimeLogs(getScreenTimeLogs());
-        }
+        if (result.totalMs != null) recordScreenTime(result.totalMs);
       }
     } catch {
       // silently skip if unavailable
@@ -98,15 +86,9 @@ function BreathingImpl(
 
     try {
       const { available, granted } = await StepCount.hasPermission();
-      setStepAvailable(available);
-      setStepPermission(granted);
       if (available && granted) {
         const result = await StepCount.getTodaySteps();
-        if (result.steps != null) {
-          setStepsToday(result.steps);
-          recordSteps(result.steps);
-          setStepLogs(getStepLogs());
-        }
+        if (result.steps != null) recordSteps(result.steps);
       }
     } catch {
       // silently skip if unavailable
@@ -149,9 +131,11 @@ function BreathingImpl(
       await controls.set({ scale: 1, ["--glow" as any]: 0 });
       setPhase("getready");
       setRemainingSec(null);
+      setProgressStarted(false);
 
       // delay before first inhale
       await sleep(3000);
+      if (!cancelledRef.current) setProgressStarted(true);
 
       for (let r = 0; r < rounds && !cancelledRef.current; r++) {
         // inhale
@@ -228,24 +212,6 @@ function BreathingImpl(
     };
   }, [pattern, rounds]);
 
-  // Re-check screen time permission when user returns from Settings
-  useEffect(() => {
-    if (phase !== "done") return;
-    const handleVisible = async () => {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const { granted } = await ScreenTime.hasPermission();
-        setScreenPermission(granted);
-        if (granted && screenTimeMs == null) {
-          const result = await ScreenTime.getScreenTime();
-          if (result.totalMs != null) setScreenTimeMs(result.totalMs);
-        }
-      } catch {}
-    };
-    document.addEventListener("visibilitychange", handleVisible);
-    return () => document.removeEventListener("visibilitychange", handleVisible);
-  }, [phase, screenTimeMs]);
-
   const labelForPhase = {
     getready: "Get ready…",
     inhale: "Breathe in",
@@ -253,6 +219,9 @@ function BreathingImpl(
     exhale: "Breathe out",
     done: "Session complete",
   } as const;
+
+  const totalSessionSec =
+    rounds * (parsed.inhale + parsed.hold + parsed.exhale + 0.14);
 
   const countdownText =
     phase === "getready" || remainingSec == null
@@ -284,6 +253,18 @@ function BreathingImpl(
                 </motion.div>
               </div>
 
+              <div className="breathing-progress" aria-hidden>
+                <div
+                  className="breathing-progress-fill"
+                  style={{
+                    transform: `scaleX(${progressStarted ? 1 : 0})`,
+                    transition: progressStarted
+                      ? `transform ${totalSessionSec}s linear`
+                      : "none",
+                  }}
+                />
+              </div>
+
               <div className="breathing-text">
                 <h3 className="breathing-label">{labelForPhase[phase]}</h3>
                 <div className="breathing-sub">
@@ -313,55 +294,11 @@ function BreathingImpl(
                 Sleep well, you’re all set for today.
               </p>
 
-              {/* 📱 Screen Time */}
-              {screenTimeMs != null ? (
-                <ScreenTimeHistory todayMs={screenTimeMs} logs={screenTimeLogs} />
-              ) : screenPermission === false ? (
-                <motion.div
-                  className="bedtime-history"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 1.0, delay: 0.4, ease: "easeOut" }}
-                >
-                  <p className="history-label">Screen time</p>
-                  <p className="breathing-script" style={{ margin: "4px 0 10px" }}>
-                    Allow access to see your daily total
-                  </p>
-                  <button
-                    className="nav-btn primary"
-                    onClick={() => ScreenTime.requestPermission()}
-                  >
-                    Enable
-                  </button>
-                </motion.div>
-              ) : null}
+              {/* 🕙 Tonight vs last night + bedtime trend */}
+              <hr className="insight-divider" />
+              <BedtimeHistory />
 
-              {/* 🌦 Weather Forecast */}
-              <WeatherForecast />
-
-              {/* 🕙 Bedtime history + trend */}
-              {bedtimeHistory.length > 0 && (
-                <>
-                  <hr className="insight-divider" />
-                  <BedtimeHistory />
-                </>
-              )}
-
-              {/* 👣 Steps — side info, shown last since it's not the app's focus */}
-              {stepAvailable && (
-                <>
-                  <hr className="insight-divider" />
-                  <StepHistory
-                    steps={stepsToday}
-                    granted={stepPermission}
-                    logs={stepLogs}
-                    onRequestPermission={async () => {
-                      const { granted } = await StepCount.requestPermission();
-                      setStepPermission(granted);
-                    }}
-                  />
-                </>
-              )}
+              <GoodnightButton />
             </motion.div>
           )}
         </AnimatePresence>

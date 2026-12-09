@@ -29,11 +29,11 @@ export default function VideoCard({
       {/* --- Bubble card with video content --- */}
       <div className="bubble-card">
         <div className="video-wrapper">
-          <div className="video-frame">
+          <div className={video.vertical ? "video-frame video-frame--vertical" : "video-frame"}>
             <iframe
               src={video.url}
               width="100%"
-              height="220"
+              height={video.vertical ? undefined : "220"}
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen

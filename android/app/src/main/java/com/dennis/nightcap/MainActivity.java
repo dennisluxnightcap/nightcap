@@ -7,6 +7,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(ScreenTimePlugin.class);
         registerPlugin(StepCountPlugin.class);
+        registerPlugin(CalendarPlugin.class);
+        registerPlugin(ScreenBrightnessPlugin.class);
+        registerPlugin(DoNotDisturbPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

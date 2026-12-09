@@ -40,6 +40,37 @@ export function getScreenTimeAverage(logs: ScreenTimeLog[]): number {
   return logs.reduce((sum, e) => sum + e.totalMs, 0) / logs.length;
 }
 
+/**
+ * How far today's screen time came in under the user's recent average.
+ * The average is taken over the 6 logged days before today (the same window
+ * the 7-day chart uses, so "saved" shows exactly when today's dot is green).
+ * Returns 0 when today is at/over average, too close to call, or there
+ * isn't enough history yet.
+ */
+export function getTimeSavedMs(
+  logs: ScreenTimeLog[] = getScreenTimeLogs(),
+  todayKey: string = nightcapDateKey()
+): number {
+  const today = logs.find((e) => e.date === todayKey);
+  const usual = getUsualScreenTimeMs(logs, todayKey);
+  if (!today || usual == null) return 0;
+  const saved = usual - today.totalMs;
+  return saved >= 60000 ? saved : 0;
+}
+
+/** The "usual" today is compared against: average of the 6 logged days
+ *  before today. null until there are at least 3 such days. */
+export function getUsualScreenTimeMs(
+  logs: ScreenTimeLog[] = getScreenTimeLogs(),
+  todayKey: string = nightcapDateKey()
+): number | null {
+  const previous = logs
+    .filter((e) => e.date < todayKey)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
+  return previous.length < 3 ? null : getScreenTimeAverage(previous);
+}
+
 /** Consecutive-day logging streak, ending today (or yesterday if today isn't logged yet). */
 export function getScreenTimeStreak(logs: ScreenTimeLog[] = getScreenTimeLogs()): number {
   if (!logs.length) return 0;

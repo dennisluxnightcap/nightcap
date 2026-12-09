@@ -8,11 +8,23 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
+    <!-- Tomorrow's calendar events, read on device only -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- Step count via Health Connect (on-device, no account/network required) -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
 
+    <!-- Opt-in "silence my phone" at goodnight (Do Not Disturb; user switches it off). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Lets screen time see which launchable apps were used (Android 11+
+             hides other apps' names otherwise, so "most used" came back empty). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

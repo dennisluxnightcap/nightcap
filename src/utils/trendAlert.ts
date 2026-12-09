@@ -4,6 +4,8 @@
 // person's own noise floor (not a flat threshold), isn't driven by a single
 // outlier entry, and hasn't already been shown for this same stretch.
 
+import { localISO, type MoodLog } from "./moodStore";
+
 export type TrendDirection = "up" | "down";
 
 export type TrendResult = {
@@ -88,21 +90,69 @@ function markShown(key: string, result: TrendResult, totalEntries: number): void
   localStorage.setItem(key, JSON.stringify(state));
 }
 
-const MOOD_COOLDOWN_KEY = "nightcapMoodTrendAlert_v1";
 const SCREENTIME_COOLDOWN_KEY = "nightcapScreenTimeTrendAlert_v1";
 
-export function getMoodTrendAlert(
-  logsAscending: { date: string; mood: number }[]
-): TrendResult {
-  const result = detectTrend(logsAscending.map((l) => l.mood), "down", 0.75);
-  return shouldShow(MOOD_COOLDOWN_KEY, result, logsAscending.length) ? result : null;
+// ---------------------------------------------------------------------------
+// Mood: a rare support nudge when most of the last two weeks sat at the very
+// lowest mood. (Week-vs-week mood messages were removed: averaging over gaps
+// in check-ins could contradict how the last few nights actually went.)
+// ---------------------------------------------------------------------------
+
+const SUPPORT_KEY = "nightcapMoodSupport_v1";
+const SUPPORT_WINDOW_DAYS = 14;
+const SUPPORT_MIN_CHECKINS = 8;
+const SUPPORT_MIN_LOWEST = 6;
+const SUPPORT_COOLDOWN_DAYS = 14;
+
+function daysBetween(a: string, b: string): number {
+  return Math.round(
+    Math.abs(new Date(b + "T12:00:00").getTime() - new Date(a + "T12:00:00").getTime()) / 864e5
+  );
 }
 
-export function markMoodTrendAlertShown(
-  result: TrendResult,
-  totalEntries: number
-): void {
-  markShown(MOOD_COOLDOWN_KEY, result, totalEntries);
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJSON(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Safety net: only when most of the last two weeks were at the very lowest
+ * mood. Deliberately strict and rare.
+ */
+export function shouldShowMoodSupport(logs: MoodLog[]): boolean {
+  const recentDates = new Set(
+    Array.from({ length: SUPPORT_WINDOW_DAYS }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      return localISO(d);
+    })
+  );
+  const recent = logs.filter((l) => recentDates.has(l.date));
+  if (recent.length < SUPPORT_MIN_CHECKINS) return false;
+  if (recent.filter((l) => l.mood === 1).length < SUPPORT_MIN_LOWEST) return false;
+
+  const lastShown = readJSON<string>(SUPPORT_KEY);
+  const today = localISO();
+  if (lastShown && lastShown !== today && daysBetween(lastShown, today) < SUPPORT_COOLDOWN_DAYS) {
+    return false;
+  }
+  return true;
+}
+
+export function markMoodSupportShown(): void {
+  writeJSON(SUPPORT_KEY, localISO());
 }
 
 export function getScreenTimeTrendAlert(
