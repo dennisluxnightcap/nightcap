@@ -4414,10 +4414,18 @@ body {
   position: relative;
   isolation: isolate;
   margin: 8px -32px 0; /* bleed to the screen edges */
-  padding: 140px 32px 110px;
+  padding: 64px 32px 90px;
   text-align: center;
-  -webkit-mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);
-  mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);
+  -webkit-mask-image: linear-gradient(transparent 0, #000 48px, #000 calc(100% - 60px), transparent 100%);
+  mask-image: linear-gradient(transparent 0, #000 48px, #000 calc(100% - 60px), transparent 100%);
+}
+
+.wd-dusk {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  will-change: opacity;
 }
 
 .wd-sky {
@@ -4430,16 +4438,16 @@ body {
 
 .wd-sky--dusk {
   background:
-    radial-gradient(130% 60% at 50% 100%, rgba(255, 166, 102, 0.75) 0%, rgba(240, 112, 128, 0.5) 32%, rgba(160, 90, 170, 0.2) 58%, transparent 78%),
-    linear-gradient(180deg, #2a3a7a 0%, #5a4a9a 50%, #b06a9a 85%, #e08a7a 100%);
+    radial-gradient(130% 55% at 50% 100%, rgba(255, 176, 120, 0.42) 0%, rgba(232, 128, 132, 0.24) 34%, transparent 70%),
+    linear-gradient(180deg, #111a3d 0%, #1e2756 45%, #3b3a6e 80%, #6b4f74 100%);
   opacity: 1;
   transition: opacity 5s ease-in-out 0.5s;
 }
 
 .wd-sky--twilight {
   background:
-    radial-gradient(120% 45% at 50% 100%, rgba(232, 120, 140, 0.35) 0%, rgba(140, 80, 170, 0.2) 45%, transparent 75%),
-    linear-gradient(180deg, #151d4a 0%, #2c2766 55%, #4a2f72 100%);
+    radial-gradient(120% 45% at 50% 100%, rgba(220, 128, 140, 0.2) 0%, rgba(120, 90, 160, 0.12) 45%, transparent 75%),
+    linear-gradient(180deg, #0f1738 0%, #1b2150 55%, #2c2a5c 100%);
   opacity: 0;
   transition: opacity 4s ease-in-out 0.5s;
 }
@@ -4460,7 +4468,7 @@ body {
   height: 220px;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(60% 70% at 50% 100%, rgba(255, 190, 120, 0.7), rgba(246, 120, 130, 0.3) 45%, transparent 75%);
+  background: radial-gradient(60% 70% at 50% 100%, rgba(255, 190, 130, 0.45), rgba(240, 130, 130, 0.18) 45%, transparent 75%);
   transition: opacity 7s ease-in 1s, transform 9s cubic-bezier(0.45, 0, 0.55, 1) 0.5s;
   will-change: opacity, transform;
 }
@@ -4485,9 +4493,9 @@ body {
 
 .wd-moon {
   position: absolute;
-  top: 54px;
-  right: 52px;
-  width: 26px;
+  top: 40px;
+  right: 34px;
+  width: 22px;
   height: 26px;
   z-index: -1;
   border-radius: 50%;

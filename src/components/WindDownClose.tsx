@@ -3,37 +3,55 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const TITLE = "Time to wind down";
 const STAR_COUNT = 26;
 
-// The close of the opening screen: the day ending. When it scrolls into view
-// (once), the sky turns from sunset to night, stars come out one by one and
-// a moon rises, while the text arc plays in: "Today's done" -> "Time to wind
-// down" -> the way on to the news. All timing lives in CSS (.wd.night ...).
+// The close of the opening screen: the day ending. A soft sunset grows in as
+// you scroll down to it; once you're there, night falls (once): stars come
+// out one by one and a moon rises, while the text arc plays in: "Today's
+// done" -> "Time to wind down" -> the way on to the news. Night timing lives
+// in CSS (.wd.night ...).
 export default function WindDownClose({ onDone }: { onDone: () => void }) {
   const [night, setNight] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  const duskRef = useRef<HTMLDivElement>(null);
 
-  // Start only once the user has actually scrolled down to it. (Plain
-  // in-view detection fired at mount: before "your day" loads, the page is
-  // short and this section is briefly on screen, so it played unseen.)
+  // Dusk follows the scroll: the sunset colours start invisible and grow as
+  // the section rises into view (opacity on one layer, once per frame). Once
+  // the user has actually scrolled down to it, night falls on its own timer.
+  // (Plain in-view detection fired at mount: before "your day" loads the
+  // page is short and this section was briefly on screen, so it played unseen.)
   useEffect(() => {
     if (night) return;
     const el = ref.current;
+    const dusk = duskRef.current;
     const scroller = el?.closest(".onboarding-overlay");
-    if (!el || !scroller) return;
+    if (!el || !dusk || !scroller) return;
 
-    const check = () => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const vh = window.innerHeight;
       const top = el.getBoundingClientRect().top;
-      if (scroller.scrollTop > 40 && top < window.innerHeight * 0.6) setNight(true);
+      // 0 while the section is below the screen, 1 once its top is ~45% up
+      const progress = Math.min(1, Math.max(0, (vh - top) / (vh * 0.55)));
+      dusk.style.opacity = String(scroller.scrollTop > 40 ? progress : 0);
+      if (scroller.scrollTop > 40 && progress >= 1) setNight(true);
     };
-    scroller.addEventListener("scroll", check, { passive: true });
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
 
     // Fallback for a screen too short to scroll: play once it's settled and visible.
     const t = setTimeout(() => {
       const fits = scroller.scrollHeight <= scroller.clientHeight + 4;
-      if (fits && el.getBoundingClientRect().top < window.innerHeight * 0.8) setNight(true);
+      if (fits && el.getBoundingClientRect().top < window.innerHeight * 0.8) {
+        dusk.style.opacity = "1";
+        setNight(true);
+      }
     }, 6000);
 
     return () => {
-      scroller.removeEventListener("scroll", check);
+      scroller.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
       clearTimeout(t);
     };
   }, [night]);
@@ -58,10 +76,12 @@ export default function WindDownClose({ onDone }: { onDone: () => void }) {
 
   return (
     <section ref={ref} className={`wd${night ? " night" : ""}`}>
-      <div className="wd-sky wd-sky--dusk" />
-      <div className="wd-sky wd-sky--twilight" />
+      <div ref={duskRef} className="wd-dusk" style={{ opacity: 0 }}>
+        <div className="wd-sky wd-sky--dusk" />
+        <div className="wd-sky wd-sky--twilight" />
+        <div className="wd-horizon" />
+      </div>
       <div className="wd-sky wd-sky--night" />
-      <div className="wd-horizon" />
       <div className="wd-moon" />
       {stars.map((s, i) => (
         <span
