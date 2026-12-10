@@ -4413,8 +4413,8 @@ body {
 .wd {
   position: relative;
   isolation: isolate;
-  margin: 40px -32px 0; /* bleed to the screen edges */
-  padding: 190px 32px 110px;
+  margin: 8px -32px 0; /* bleed to the screen edges */
+  padding: 140px 32px 110px;
   text-align: center;
   -webkit-mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);
   mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);

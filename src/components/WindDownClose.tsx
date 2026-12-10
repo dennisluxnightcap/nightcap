@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const TITLE = "Time to wind down";
 const STAR_COUNT = 26;
@@ -10,6 +9,34 @@ const STAR_COUNT = 26;
 // down" -> the way on to the news. All timing lives in CSS (.wd.night ...).
 export default function WindDownClose({ onDone }: { onDone: () => void }) {
   const [night, setNight] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+
+  // Start only once the user has actually scrolled down to it. (Plain
+  // in-view detection fired at mount: before "your day" loads, the page is
+  // short and this section is briefly on screen, so it played unseen.)
+  useEffect(() => {
+    if (night) return;
+    const el = ref.current;
+    const scroller = el?.closest(".onboarding-overlay");
+    if (!el || !scroller) return;
+
+    const check = () => {
+      const top = el.getBoundingClientRect().top;
+      if (scroller.scrollTop > 40 && top < window.innerHeight * 0.6) setNight(true);
+    };
+    scroller.addEventListener("scroll", check, { passive: true });
+
+    // Fallback for a screen too short to scroll: play once it's settled and visible.
+    const t = setTimeout(() => {
+      const fits = scroller.scrollHeight <= scroller.clientHeight + 4;
+      if (fits && el.getBoundingClientRect().top < window.innerHeight * 0.8) setNight(true);
+    }, 6000);
+
+    return () => {
+      scroller.removeEventListener("scroll", check);
+      clearTimeout(t);
+    };
+  }, [night]);
 
   // Placed once per mount so the sky doesn't reshuffle on re-render.
   const stars = useMemo(
@@ -30,11 +57,7 @@ export default function WindDownClose({ onDone }: { onDone: () => void }) {
   );
 
   return (
-    <motion.section
-      className={`wd${night ? " night" : ""}`}
-      viewport={{ once: true, amount: 0.45 }}
-      onViewportEnter={() => setNight(true)}
-    >
+    <section ref={ref} className={`wd${night ? " night" : ""}`}>
       <div className="wd-sky wd-sky--dusk" />
       <div className="wd-sky wd-sky--twilight" />
       <div className="wd-sky wd-sky--night" />
@@ -70,6 +93,6 @@ export default function WindDownClose({ onDone }: { onDone: () => void }) {
           See what happened today <span className="wd-btn-arrow">→</span>
         </button>
       </div>
-    </motion.section>
+    </section>
   );
 }
