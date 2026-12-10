@@ -30,8 +30,11 @@ export default function WindDownClose({ onDone }: { onDone: () => void }) {
       frame = 0;
       const vh = window.innerHeight;
       const top = el.getBoundingClientRect().top;
-      // 0 while the section is below the screen, 1 once its top is ~45% up
-      const progress = Math.min(1, Math.max(0, (vh - top) / (vh * 0.55)));
+      // 0 while the section is below the screen, 1 once its top is ~35% up.
+      // It sits at the very bottom of the page, so it can't always scroll
+      // further than that -- hitting the bottom counts as arriving too.
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
+      const progress = atBottom ? 1 : Math.min(1, Math.max(0, (vh - top) / (vh * 0.35)));
       dusk.style.opacity = String(scroller.scrollTop > 40 ? progress : 0);
       if (scroller.scrollTop > 40 && progress >= 1) setNight(true);
     };
@@ -98,6 +101,7 @@ export default function WindDownClose({ onDone }: { onDone: () => void }) {
         />
       ))}
 
+      <hr className="wd-horizon-line" />
       <p className="wd-eyebrow">Today's done</p>
       <span className="wd-sep" style={{ ["--sd" as string]: "1s" }} />
       <p className="wd-title">
