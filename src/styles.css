@@ -3949,35 +3949,6 @@ body {
   opacity: 0.8;
 }
 
-/* ---- Wind-down close: divider + lines that play in on scroll ---- */
-.wind-down {
-  padding-top: 8px;
-}
-
-.wind-down-divider {
-  border: none;
-  height: 1px;
-  width: 70%;
-  margin: 0 auto 28px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  box-shadow: 0 0 12px rgba(139, 92, 246, 0.5);
-}
-
-.wind-down-line {
-  margin: 0 0 6px;
-  font-size: 17px;
-  color: #ffffff;
-  opacity: 0.75;
-  -webkit-text-stroke: 0.2px black;
-  text-shadow: 2px 3px 44px rgba(0, 0, 0, 0.9);
-}
-
-.wind-down-title {
-  margin: 18px 0 14px;
-  font-size: 24px;
-  text-shadow: 0 0 18px rgba(139, 92, 246, 0.55), 2px 3px 44px rgba(0, 0, 0, 0.9);
-}
-
 /* ---- Screen time: today vs. usual, as a small phone ---- */
 .st-cmp {
   position: relative;
@@ -4260,80 +4231,6 @@ body {
   transform-origin: left center;
 }
 
-/* ---- Wind-down close: eyebrow + letter-reveal title with twinkling stars ---- */
-.wind-down-eyebrow {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: #ffffff;
-  opacity: 0.6;
-  -webkit-text-stroke: 0.2px black;
-  text-shadow: 0 0 14px rgba(139, 92, 246, 0.6), 2px 3px 44px rgba(0, 0, 0, 0.9);
-}
-
-.wind-down-title-wrap {
-  position: relative;
-  display: inline-block;
-  padding: 6px 14px;
-  margin: 0 0 6px;
-}
-
-.wind-down-title.onboarding-sub {
-  margin: 0;
-  font-size: clamp(28px, 8vw, 34px);
-  font-weight: 500;
-  letter-spacing: -0.3px;
-  animation: windDownGlow 4.5s ease-in-out 2.5s infinite;
-}
-
-.wind-down-word {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.wind-down-word + .wind-down-word {
-  margin-left: 0.28em;
-}
-
-.wind-down-letter {
-  display: inline-block;
-}
-
-@keyframes windDownGlow {
-  0%, 100% {
-    text-shadow:
-      0 0 12px rgba(139, 92, 246, 0.55),
-      0 0 30px rgba(139, 92, 246, 0.25),
-      2px 3px 44px rgba(0, 0, 0, 0.9);
-  }
-  50% {
-    text-shadow:
-      0 0 18px rgba(167, 139, 250, 0.85),
-      0 0 46px rgba(139, 92, 246, 0.45),
-      2px 3px 44px rgba(0, 0, 0, 0.9);
-  }
-}
-
-.wind-down-star {
-  position: absolute;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 12px rgba(167, 139, 250, 0.7);
-  pointer-events: none;
-  animation: windDownTwinkle 3.2s ease-in-out infinite;
-}
-
-@keyframes windDownTwinkle {
-  0%, 100% { filter: brightness(0.5); transform: scale(0.7); }
-  50% { filter: brightness(1.4); transform: scale(1.25); }
-}
-
-.wind-down .onboarding-bridge {
-  margin-top: 14px;
-}
-
 /* ---- Goodnight: opt-in Do Not Disturb ---- */
 .dnd-status {
   margin: 14px 0 0;
@@ -4506,4 +4403,181 @@ body {
   line-height: 1.5;
   color: var(--muted);
   text-align: center;
+}
+
+/* ---- Wind-down close: the day ending ----
+   As the section scrolls into view (once), the sky cross-fades sunset ->
+   twilight -> night over ~10s, the sun's glow sinks, stars come out one by
+   one and a crescent moon rises; the text arc plays in on top:
+   "Today's done" -> "Time to wind down" -> button. Opacity/transform only. */
+.wd {
+  position: relative;
+  isolation: isolate;
+  margin: 40px -32px 0; /* bleed to the screen edges */
+  padding: 190px 32px 110px;
+  text-align: center;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);
+  mask-image: linear-gradient(transparent 0, #000 90px, #000 calc(100% - 70px), transparent 100%);
+}
+
+.wd-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.wd-sky--dusk {
+  background:
+    radial-gradient(130% 60% at 50% 100%, rgba(255, 166, 102, 0.75) 0%, rgba(240, 112, 128, 0.5) 32%, rgba(160, 90, 170, 0.2) 58%, transparent 78%),
+    linear-gradient(180deg, #2a3a7a 0%, #5a4a9a 50%, #b06a9a 85%, #e08a7a 100%);
+  opacity: 1;
+  transition: opacity 5s ease-in-out 0.5s;
+}
+
+.wd-sky--twilight {
+  background:
+    radial-gradient(120% 45% at 50% 100%, rgba(232, 120, 140, 0.35) 0%, rgba(140, 80, 170, 0.2) 45%, transparent 75%),
+    linear-gradient(180deg, #151d4a 0%, #2c2766 55%, #4a2f72 100%);
+  opacity: 0;
+  transition: opacity 4s ease-in-out 0.5s;
+}
+
+.wd-sky--night {
+  background:
+    radial-gradient(90% 60% at 50% 30%, rgba(67, 56, 140, 0.25), transparent 70%),
+    linear-gradient(180deg, #0b132b 0%, #070c1e 60%, #060a19 100%);
+  opacity: 0;
+  transition: opacity 5.5s ease-in-out 4s;
+}
+
+.wd-horizon {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -40px;
+  height: 220px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 100%, rgba(255, 190, 120, 0.7), rgba(246, 120, 130, 0.3) 45%, transparent 75%);
+  transition: opacity 7s ease-in 1s, transform 9s cubic-bezier(0.45, 0, 0.55, 1) 0.5s;
+  will-change: opacity, transform;
+}
+
+.wd.night .wd-sky--dusk { opacity: 0; }
+.wd.night .wd-sky--twilight { opacity: 1; }
+.wd.night .wd-sky--night { opacity: 1; }
+.wd.night .wd-horizon { opacity: 0; transform: translateY(110px); }
+
+/* stars come out one by one, then stay still */
+.wd-star {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease-out;
+}
+.wd-star--big { box-shadow: 0 0 6px rgba(255, 255, 255, 0.8), 0 0 12px rgba(167, 139, 250, 0.5); }
+.wd.night .wd-star { opacity: var(--o, 0.8); }
+
+.wd-moon {
+  position: absolute;
+  top: 54px;
+  right: 52px;
+  width: 26px;
+  height: 26px;
+  z-index: -1;
+  border-radius: 50%;
+  box-shadow: inset -7px 3px 0 0 #f4ecd2;
+  filter: drop-shadow(0 0 10px rgba(244, 236, 210, 0.45));
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 2s ease-out 3.6s, transform 2.4s ease-out 3.6s;
+}
+.wd.night .wd-moon { opacity: 1; transform: none; }
+
+/* step 1: appears during sunset, in its warm tone, then cools */
+.wd-eyebrow {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(255, 214, 190, 0.75);
+  -webkit-text-stroke: 0.2px black;
+  text-shadow: 2px 3px 24px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 1.3s ease-out 0.4s, transform 1.3s ease-out 0.4s, color 6s ease-in-out 1.5s;
+}
+.wd.night .wd-eyebrow { opacity: 1; transform: none; color: rgba(231, 226, 255, 0.55); }
+
+/* separators draw outward from the centre as each step arrives */
+.wd-sep {
+  display: block;
+  width: 46px;
+  height: 1px;
+  margin: 0 auto 14px;
+  background: linear-gradient(90deg, transparent, rgba(231, 226, 255, 0.55), transparent);
+  opacity: 0;
+  transform: scaleX(0);
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1) var(--sd), opacity 1.2s ease-out var(--sd);
+}
+.wd-sep--wide {
+  width: 120px;
+  margin: 0 auto 30px;
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.6), transparent);
+}
+.wd.night .wd-sep { opacity: 1; transform: scaleX(1); }
+
+/* step 2: one soft line, word by word */
+.wd-title {
+  margin: 0 0 28px;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+  color: rgba(231, 226, 255, 0.88);
+  -webkit-text-stroke: 0.2px black;
+  text-shadow: 0 0 16px rgba(167, 139, 250, 0.35), 2px 3px 30px rgba(0, 0, 0, 0.9);
+}
+.wd-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(4px);
+  transition: opacity 1.3s ease-out, transform 1.3s ease-out, filter 1.3s ease-out;
+  transition-delay: var(--d);
+}
+.wd-word + .wd-word { margin-left: 0.28em; }
+.wd.night .wd-word { opacity: 1; transform: none; filter: blur(0); }
+
+/* step 3: the way on -- soft violet, a slow breathing glow so it reads as tappable */
+.wd-cta {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 1.4s ease-out 3.8s, transform 1.4s ease-out 3.8s;
+}
+.wd.night .wd-cta { opacity: 1; transform: none; }
+
+.wd-btn {
+  appearance: none;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  background: rgba(167, 139, 250, 0.12);
+  color: #d9ccff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: wdBreathe 4s ease-in-out 5s infinite;
+}
+.wd-btn-arrow { display: inline-block; margin-left: 4px; opacity: 0.8; }
+
+@keyframes wdBreathe {
+  0%, 100% { box-shadow: 0 0 0 rgba(167, 139, 250, 0); border-color: rgba(167, 139, 250, 0.4); }
+  50% { box-shadow: 0 0 22px rgba(167, 139, 250, 0.4); border-color: rgba(196, 181, 253, 0.75); }
 }
